@@ -1,6 +1,6 @@
-// 오늘 탭: 큰 제목, 특별 배너, 공지 한 줄, 지금 수업 카드, 하루 타임라인(시간표·점심·청소), 디데이·일정·할 일·1인1역
+// 오늘 탭: 큰 제목, 특별 배너, 공지 한 줄, 지금 수업 카드, 하루 타임라인(시간표·점심·청소), 일정·할 일·1인1역
 import { S, requestRender } from '../store.js';
-import { $, esc, dday, ddayLabel, atNoon, WEEKDAYS, local, patch, clearFields } from '../utils.js';
+import { $, esc, WEEKDAYS, local, patch, clearFields } from '../utils.js';
 import { refs, setDoc } from '../firebase.js';
 import { openDialog, isOpen } from '../dialog.js';
 import { noticeBar } from './notices.js';
@@ -13,18 +13,15 @@ import { pageHead, cardHead, dlgHead, empty } from '../ui.js';
 
 // 타임라인 옆(아래) 카드들 (순서는 사용자가 바꿀 수 있어요)
 const CARDS = {
-    dday: '기말고사 디데이',
     events: '다가오는 일정',
     todo: '내 할 일',
     duty: '내 1인1역'
 };
-const CARD_ICON = { dday: 'flag', events: 'cal', todo: 'list', duty: 'badge' };
+// 기말고사 디데이 카드는 2026-12 기말고사가 끝나서 뺐어요. 다시 쓰려면 git 기록의 ddayCard를 참고하세요.
+const CARD_ICON = { events: 'cal', todo: 'list', duty: 'badge' };
 const DEFAULT_ORDER = Object.keys(CARDS);
-const EXAM = { name: '기말고사', date: '2026-12-10' };
 
 const orderKey = () => 'todayOrder:' + (S.me?.uid || '');
-const ddayKey = () => 'ddayOn:' + (S.me?.uid || '');
-const ddayOn = () => local.get(ddayKey(), 0) == 1;
 
 function getOrder() {
     const saved = local.get(orderKey(), []);
@@ -135,13 +132,6 @@ function timeline(p, now) {
 }
 
 // ----- 옆쪽 카드 -----
-function ddayCard() {
-    const n = dday(EXAM.date);
-    const d = atNoon(EXAM.date);
-    const note = n > 0 ? '' : n === 0 ? ' · 오늘부터 시작해요!' : ' · 시험 기간이 시작됐어요';
-    return `<section class="card dday-card">${cardHead(titled('dday'))}<p class="dday-num">${ddayLabel(n)}</p><p class="m">${d.getMonth() + 1}월 ${d.getDate()}일(${WEEKDAYS[d.getDay()]}) 시작${note}</p></section>`;
-}
-
 const dutyCard = () => `<section class="card">${cardHead(titled('duty'))}${S.me.duty
     ? `<p class="duty-text">${esc(S.me.duty)}</p>`
     : empty('아직 정해진 역할이 없어요. 선생님께 물어보세요.')}</section>`;
@@ -159,17 +149,16 @@ const todoCard = () => {
 export function todayView() {
     const now = nowMinutes();
     const p = plan();
-    const on = ddayOn();
     const d = new Date();
-    const builders = { dday: ddayCard, events: eventsCard, todo: todoCard, duty: dutyCard };
-    const side = getOrder().filter(k => k !== 'dday' || on).map(k => builders[k]()).join('');
+    const builders = { events: eventsCard, todo: todoCard, duty: dutyCard };
+    const side = getOrder().map(k => builders[k]()).join('');
     return `${pageHead(`${esc(S.me.name)}님, 안녕하세요`, `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일`)}
         ${bannerDisplay()}
         ${noticeBar()}
         <div class="today">
             <div class="today-main">${heroHtml(heroState(p, now))}${timeline(p, now)}</div>
             <div class="today-side">${side}
-                <p class="dashboard-tools"><button type="button" class="text-btn" data-action="openOrder">카드 순서 바꾸기</button><span aria-hidden="true">·</span><button type="button" class="text-btn" data-action="toggleDday">기말고사 디데이 ${on ? '끄기' : '켜기'}</button></p>
+                <p class="dashboard-tools"><button type="button" class="text-btn" data-action="openOrder">카드 순서 바꾸기</button></p>
             </div>
         </div>`;
 }
@@ -238,6 +227,5 @@ function moveCard(el) {
 
 export const actions = {
     addTodo, toggleTodo, delTodo, openOrder, moveCard,
-    resetOrder: () => { local.set(orderKey(), DEFAULT_ORDER); requestRender(); },
-    toggleDday: () => { local.set(ddayKey(), ddayOn() ? 0 : 1); requestRender(); }
+    resetOrder: () => { local.set(orderKey(), DEFAULT_ORDER); requestRender(); }
 };
