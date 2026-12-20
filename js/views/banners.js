@@ -19,7 +19,7 @@ export function bannerDisplay() {
         <p class="banner-tag">${esc(b.category || '특별 소식')}</p>
         <h2><span class="banner-emoji" aria-hidden="true">${esc(b.emoji || '📣')}</span>${esc(b.title || '특별 소식')}</h2>
         <p class="banner-text">${esc(b.content || '')}</p>
-        ${b.authorName ? `<p class="banner-by">작성 · ${esc(b.authorName)}</p>` : ''}
+        ${b.authorName ? `<p class="banner-by">${esc(b.authorName)}</p>` : ''}
     </article>`).join('')}</div>`;
 }
 
@@ -29,17 +29,20 @@ export function bannerManageView() {
     if (editingId && !editing) editingId = null;   // 수정 중이던 배너가 삭제됨
     const cats = editing?.category && !CATS.includes(editing.category) ? [...CATS, editing.category] : CATS;
     const emojis = editing?.emoji && !EMOJIS.includes(editing.emoji) ? [...EMOJIS, editing.emoji] : EMOJIS;
-    const list = S.banners.map(b => `<div class="ev banner-row">
-        <div class="grow"><b>${esc(b.emoji || '📣')} ${esc(b.title)}</b>
-            <p class="m">${esc(b.category || '')} · ${b.active === false ? '비공개' : '게시 중'}${b.endDate ? ' · 종료 ' + esc(b.endDate) : ''}</p>
-            <p class="item-body">${esc(b.content || '')}</p></div>
-        <span class="ev-tools">
-            <button type="button" class="ghost" data-action="toggleBanner" data-id="${esc(b.id)}" data-next="${b.active === false ? 1 : 0}">${b.active === false ? '게시' : '숨기기'}</button>
-            <button type="button" class="ghost" data-action="editBanner" data-id="${esc(b.id)}">수정</button>
-            <button type="button" class="ghost" data-action="deleteBanner" data-id="${esc(b.id)}">삭제</button>
-        </span></div>`).join('');
+    const list = S.banners.map(b => `<div class="post banner-row">
+        <span class="avatar emoji" aria-hidden="true">${esc(b.emoji || '📣')}</span>
+        <div class="post-main">
+            <div class="item-head"><b>${esc(b.title)}</b><i class="badge ${b.active === false ? 'soft' : 'is-done'}">${b.active === false ? '비공개' : '게시 중'}</i></div>
+            <p class="m">${esc(b.category || '')}${b.endDate ? ' · ' + esc(b.endDate) + '까지' : ''}</p>
+            <p class="item-body">${esc(b.content || '')}</p>
+            <div class="row-tight">
+                <button type="button" class="text-btn" data-action="toggleBanner" data-id="${esc(b.id)}" data-next="${b.active === false ? 1 : 0}">${b.active === false ? '게시' : '숨기기'}</button>
+                <button type="button" class="text-btn" data-action="editBanner" data-id="${esc(b.id)}">수정</button>
+                <button type="button" class="text-btn danger" data-action="deleteBanner" data-id="${esc(b.id)}">삭제</button>
+            </div>
+        </div></div>`).join('');
     return `<section class="card" id="banner-form-card"><h3>${editing ? '배너 수정' : '특별 배너 만들기'}</h3>
-            <p class="m">대항전 결과, 행사 순위, 학급 소식 등을 알리는 배너입니다. 반장·부반장·선생님이 등록·수정·삭제할 수 있습니다.</p>
+            <p class="m">대항전 결과, 행사 순위, 학급 소식처럼 오늘 탭 맨 위에 크게 보일 소식이에요.</p>
             <form data-submit="saveBanner">
                 <div class="row">
                     <select id="bn-category" aria-label="분류" data-keep>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select>
@@ -57,7 +60,7 @@ export function bannerManageView() {
                 </div>
             </form>
         </section>
-        <section class="card"><h3>배너 관리</h3>${list || '<p class="m">등록된 배너가 없습니다.</p>'}</section>`;
+        <section class="card"><h3>배너 관리</h3><div class="posts">${list || '<p class="empty">등록된 배너가 없어요.</p>'}</div></section>`;
 }
 
 const fields = () => ['#bn-category', '#bn-emoji', '#bn-title', '#bn-content', '#bn-active', '#bn-end'].map(s => $(s));

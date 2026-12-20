@@ -1,105 +1,46 @@
-// 화면 꾸미기: 6가지 색 팔레트로 배경(그라데이션/단색)과 글자색을 고르고, 글꼴 종류를 바꿉니다.
+// 화면 설정: 테마(시스템/라이트/다크)와 포인트 색 한 가지만 고릅니다.
 // 설정은 이 기기(localStorage)에 저장돼요. index.html 맨 위 스크립트가 같은 값을 먼저 읽어서 깜빡임이 없습니다.
 import { local } from './utils.js';
 import { requestRender } from './store.js';
 
-export const PALETTE = [
-    { id: 'ink', name: '바다 먹색', hex: '#0d2433' },
-    { id: 'teal', name: '청록', hex: '#0e8c96' },
-    { id: 'mint', name: '민트', hex: '#2ecf9a' },
-    { id: 'chalk', name: '칠판 흰색', hex: '#f2f6f4' },
-    { id: 'ember', name: '로고 주황', hex: '#e9450b' },
-    { id: 'navy', name: '로고 남색', hex: '#1e2b5c' }
-];
-export const FONTS = [
-    ['pretendard', '기본', 'var(--f-pre)'],
-    ['gmarket', '둥근', 'var(--f-gm)'],
-    ['system', '시스템', 'var(--f-sys)']
+// 흰 글자를 올려도 읽히도록(명암비 4.5 이상) 조금 진하게 맞춘 색들이에요.
+export const ACCENTS = [
+    { id: 'blue', name: '파랑', hex: '#2f6fe4' },
+    { id: 'ember', name: '로고 주황', hex: '#d63e08' },
+    { id: 'teal', name: '청록', hex: '#0b7f88' },
+    { id: 'green', name: '초록', hex: '#0b8a5f' },
+    { id: 'purple', name: '보라', hex: '#7b4fc9' },
+    { id: 'pink', name: '분홍', hex: '#d6336c' }
 ];
 const UI_KEY = 'classSite_ui';
-const LOOK_KEY = 'classSite_look';
-const DEFAULT_BG = { light: ['#0b6e8a', '#14a37a'], dark: ['#06222e', '#0a4a3d'] };
-const CHALK = '#f2f6f4';
-const INK = '#0d2433';
+const BG = { light: '#f2f4f6', dark: '#101215' };
 
 export const ui = local.get(UI_KEY, {}) || {};
-export const hexOf = id => PALETTE.find(p => p.id === id)?.hex || null;
+// 예전 꾸미기 설정(배경 그라데이션·글자색·글꼴·효과)은 이제 쓰지 않아요.
+['bg', 'ink', 'font', 'fx'].forEach(k => delete ui[k]);
+local.remove('classSite_look');
 
-// ----- 글자가 읽히는지 계산 (WCAG 명암비) -----
-const lum = h => {
-    const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
-        .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-};
-const ratio = (x, y) => {
-    const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p);
-    return (hi + 0.05) / (lo + 0.05);
-};
+export const accentOf = id => ACCENTS.find(a => a.id === id) || ACCENTS[0];
 const isDark = () => ui.t === 'dark' || (ui.t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-
-/** 지금 설정으로 실제 보이게 될 배경색·글자색·글꼴 */
-export function look() {
-    const custom = ui.bg && hexOf(ui.bg.a) ? ui.bg : null;
-    const [da, db] = DEFAULT_BG[isDark() ? 'dark' : 'light'];
-    const a = custom ? hexOf(custom.a) : da;
-    const b = custom ? (custom.m === 'solid' ? a : hexOf(custom.b) || a) : db;
-    const worst = c => Math.min(ratio(c, a), ratio(c, b));
-    const want = hexOf(ui.ink);
-    const ok = !!want && worst(want) >= 3;
-    const auto = worst(CHALK) >= worst(INK) ? CHALK : INK;
-    return {
-        custom: !!custom,
-        a, b,
-        ink: ok ? want : auto,
-        inkWarn: !!want && !ok,   // 고른 글자색이 배경에 묻혀서 자동 색으로 바꿔 보여 주는 경우
-        font: FONTS.some(f => f[0] === ui.font) ? ui.font : 'pretendard'
-    };
-}
 
 export function applyUI() {
     const r = document.documentElement;
-    const L = look();
-    if (ui.t && ui.t !== 'system') r.dataset.theme = ui.t; else delete r.dataset.theme;
-    r.dataset.fx = ui.fx === false ? 'off' : 'on';
-    r.dataset.font = L.font;
-    const set = (k, v) => (v ? r.style.setProperty(k, v) : r.style.removeProperty(k));
-    set('--bg-a', L.custom ? L.a : '');
-    set('--bg-b', L.custom ? L.b : '');
-    set('--on-bg', L.ink);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', L.a);
-    local.set(LOOK_KEY, { a: L.custom ? L.a : null, b: L.custom ? L.b : null, ink: L.ink, font: L.font });
+    if (ui.t === 'light' || ui.t === 'dark') r.dataset.theme = ui.t; else delete r.dataset.theme;
+    const a = accentOf(ui.a);
+    ui.hex = a.hex;
+    r.style.setProperty('--accent', a.hex);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BG[isDark() ? 'dark' : 'light']);
 }
 
 function save() {
-    local.set(UI_KEY, ui);
-    applyUI();
+    applyUI();                // ui.hex를 먼저 채우고
+    local.set(UI_KEY, ui);    // 저장해야 다음 방문 때 index.html이 바로 씁니다
     requestRender();
 }
 
 export const themeActions = {
     setTheme: el => { ui.t = el.dataset.t; save(); },
-    setFx: el => { ui.fx = el.checked; save(); },
-    setLook(el) {
-        const { k, v } = el.dataset;
-        if (k === 'ink') {
-            if (v === 'auto') delete ui.ink;
-            else if (hexOf(v)) ui.ink = v;
-        } else if (k === 'font') {
-            ui.font = v;
-        } else if (k === 'm' || k === 'a' || k === 'b') {
-            const bg = ui.bg || { m: 'grad', a: 'teal', b: 'mint' };
-            if (k === 'm') bg.m = v === 'solid' ? 'solid' : 'grad';
-            else if (hexOf(v)) bg[k] = v;
-            ui.bg = bg;
-        }
-        save();
-    },
-    resetLook() {
-        delete ui.bg;
-        delete ui.ink;
-        delete ui.font;
-        save();
-    }
+    setAccent: el => { ui.a = accentOf(el.dataset.v).id; save(); }
 };
 
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyUI);

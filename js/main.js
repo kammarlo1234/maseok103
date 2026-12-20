@@ -9,6 +9,7 @@ import { $, esc, isDate, local, patch } from './utils.js';
 import { openDialog, closeDialog, closeAllDialogs } from './dialog.js';
 import { applyUI, themeActions } from './theme.js';
 import { icon } from './icons.js';
+import { pageHead, segs, dlgHead, avatar } from './ui.js';
 
 import { todayView, refreshOrder, actions as todayActions } from './views/today.js';
 import { refreshNotices, actions as noticeActions } from './views/notices.js';
@@ -17,7 +18,7 @@ import { cleaningView, normalizeCleaning, actions as cleaningActions } from './v
 import { ttView, ttNormalize, actions as ttActions } from './views/timetable.js';
 import { mealView, mealMounted, prefetchToday, actions as mealActions } from './views/meal.js';
 import { sgView, syncSuggestions, stopSuggestions, actions as sgActions } from './views/suggestions.js';
-import { bannerDisplay, bannerManageView, actions as bannerActions } from './views/banners.js';
+import { bannerManageView, actions as bannerActions } from './views/banners.js';
 import { dutyView, actions as dutyActions } from './views/duty.js';
 import { adminView, actions as adminActions } from './views/admin.js';
 import { refreshMe, actions as meActions } from './views/me.js';
@@ -35,8 +36,8 @@ const ALIAS = {
 };
 
 const FILTERS = [['all', '전체'], ['assess', '수행평가'], ['exam', '지필평가'], ['match', '대항전']];
-const scheduleView = () => `<div class="segs" role="group" aria-label="일정 종류">${FILTERS.map(([k, label]) =>
-    `<button type="button" class="${S.filter === k ? 'on' : ''}" data-action="setFilter" data-v="${k}" aria-pressed="${S.filter === k}">${label}</button>`).join('')}</div>
+const scheduleView = () => `${pageHead('일정', '수행평가 · 지필평가 · 대항전')}
+    ${segs(FILTERS, S.filter, 'setFilter', '일정 종류')}
     ${S.filter === 'match' ? matchView() : calView(S.filter)}`;
 
 const secsFor = () => [
@@ -48,8 +49,8 @@ const SEC_VIEW = { clean: cleaningView, duty: dutyView, suggest: sgView, banner:
 function usView() {
     const secs = secsFor();
     if (!secs.some(x => x[0] === S.sec)) S.sec = 'clean';
-    return `<div class="segs" role="group" aria-label="우리 반 메뉴">${secs.map(([k, label]) =>
-        `<button type="button" class="${S.sec === k ? 'on' : ''}" data-action="setSec" data-v="${k}" aria-pressed="${S.sec === k}">${label}</button>`).join('')}</div>
+    return `${pageHead('우리 반', '마석고등학교 1학년 3반')}
+    ${segs(secs, S.sec, 'setSec', '우리 반 메뉴')}
     ${SEC_VIEW[S.sec]()}`;
 }
 
@@ -78,7 +79,7 @@ route();
 let lastTab = null;
 let mealPrefetched = false;
 
-const meHtml = () => `<span class="me-ic">${icon('user')}</span><span class="me-name">${esc(S.me.name)}</span><i class="badge">${esc(RN[S.me.role] || '')}</i>`;
+const meHtml = () => `${avatar(S.me.name)}<span class="me-text"><b>${esc(S.me.name)}</b><small>${esc(RN[S.me.role] || '')}</small></span>`;
 
 const tabsHtml = () => {
     const cur = S.tab === 'meal' ? 'today' : S.tab;
@@ -102,7 +103,7 @@ function render() {
 
     const view = $('#view');
     const changed = lastTab !== S.tab;
-    patch(view, bannerDisplay() + VIEWS[S.tab].render(), { keep: !changed });
+    patch(view, VIEWS[S.tab].render(), { keep: !changed });   // 특별 배너는 오늘 탭 안에서 보여요
     if (changed) {
         lastTab = S.tab;
         view.classList.remove('enter');
@@ -245,12 +246,12 @@ async function login() {
 
 function openPassword() {
     openDialog('pw-dlg', `<form class="panel stack" data-submit="changePassword">
-        <div class="panel-head"><h2>비밀번호 변경</h2><button type="button" class="ghost" data-action="closeDialog" data-id="pw-dlg">닫기 ✕</button></div>
+        ${dlgHead('pw-dlg', '비밀번호 변경')}
         <label for="pw-cur">현재 비밀번호</label><input id="pw-cur" type="password" autocomplete="current-password" required>
         <label for="pw-new">새 비밀번호 (8자 이상)</label><input id="pw-new" type="password" autocomplete="new-password" minlength="8" required>
         <label for="pw-new2">새 비밀번호 확인</label><input id="pw-new2" type="password" autocomplete="new-password" minlength="8" required>
         <p id="pw-msg" class="m" role="alert"></p>
-        <button id="pw-btn">비밀번호 변경</button>
+        <button id="pw-btn" class="btn-lg">비밀번호 변경</button>
     </form>`);
 }
 

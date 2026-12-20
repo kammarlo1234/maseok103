@@ -1,7 +1,9 @@
 // 🕘 공동 시간표 (선생님·개발자가 편집, 모두에게 실시간 공유)
 import { S, requestRender } from '../store.js';
-import { $, $$, esc, today, atNoon } from '../utils.js';
+import { $, $$, esc, today, atNoon, isDate } from '../utils.js';
 import { refs, setDoc } from '../firebase.js';
+import { icon } from '../icons.js';
+import { pageHead, segs, empty } from '../ui.js';
 
 const DAYS = ['월', '화', '수', '목', '금'];
 const TIMES = ['08:40~09:30', '09:40~10:30', '10:40~11:30', '11:40~12:30', '13:30~14:20', '14:30~15:20', '15:30~16:20'];
@@ -69,7 +71,7 @@ function table(w, editable) {
     const rows = w.times.map((time, p) => {
         const th = editable
             ? `<th scope="row">${p + 1}<input class="tt-time" data-keep data-key="${key('time', p)}" value="${esc(time)}" placeholder="시간" aria-label="${p + 1}교시 시간"></th>`
-            : `<th scope="row">${p + 1}${time ? `<small>${esc(time)}</small>` : ''}</th>`;
+            : `<th scope="row">${p + 1}${time ? `<small>${esc(time).replace(/\s*[~\-–]\s*/, '<br>')}</small>` : ''}</th>`;   // 시작·끝 시간을 두 줄로
         const cells = w.days.map((day, d) => {
             const c = day[p] || { s: '', t: '' };
             const cls = d === todayCol ? ' class="is-today"' : '';
@@ -86,24 +88,28 @@ function table(w, editable) {
 export function ttView() {
     const w = S.timetable[week];
     const editable = canEdit() && editing;
-    const weekBar = `<div class="row tt-bar">${[[1, '이번 주'], [2, '다음 주']].map(([n, label]) => `<button type="button" class="${week === n ? '' : 'ghost'}" data-action="ttWeek" data-w="${n}" aria-pressed="${week === n}">${label}</button>`).join('')}${canEdit() ? `<button type="button" class="ghost push" data-action="ttEdit">${editing ? '편집 끝내기' : '시간표 편집'}</button>` : ''}</div>`;
+    const editBtn = canEdit() ? `<button type="button" class="${editing ? '' : 'ghost'} sm" data-action="ttEdit">${icon(editing ? 'check' : 'edit')}${editing ? '편집 끝내기' : '편집'}</button>` : '';
+    const weekBar = segs([[1, '이번 주'], [2, '다음 주']], week, 'ttWeek', '주 선택', 'data-w');
     let body;
     if (editable) {
         body = `<div id="tt-editor">
-            <div class="row"><label class="inline-label">시간표 시작일 <input type="date" data-keep data-key="${key('start', 0)}" value="${esc(w.start)}"></label><span class="m">선생님 또는 개발자 계정으로 편집할 수 있어요.</span></div>
+            <div class="row"><label class="inline-label">시간표 시작일 <input type="date" data-keep data-key="${key('start', 0)}" value="${esc(w.start)}"></label></div>
             ${table(w, true)}
             <div class="row">
-                <button type="button" class="ghost" data-action="ttAddPeriod">＋ 교시 추가</button>
-                <button type="button" class="ghost" data-action="ttRemovePeriod">－ 마지막 교시 삭제</button>
-                <button type="button" data-action="ttSave" ${saving ? 'disabled' : ''}>${saving ? '저장 중…' : '시간표 저장'}</button>
-                <span class="m" aria-live="polite">${esc(status)}</span>
+                <button type="button" class="ghost" data-action="ttAddPeriod">${icon('plus')} 교시 추가</button>
+                <button type="button" class="ghost" data-action="ttRemovePeriod">마지막 교시 삭제</button>
+                <button type="button" class="push" data-action="ttSave" ${saving ? 'disabled' : ''}>${saving ? '저장 중…' : '시간표 저장'}</button>
             </div>
+            <p class="m" aria-live="polite">${esc(status) || '저장하면 모든 사용자에게 바로 공유돼요.'}</p>
         </div>`;
     } else {
         const hasData = w.days.some(day => day.some(c => c.s || c.t));
-        body = hasData ? table(w, false) : '<p class="m">아직 등록된 시간표가 없어요. 선생님께 시간표 작성을 요청해 주세요.</p>';
+        body = hasData ? table(w, false) : empty('아직 등록된 시간표가 없어요. 선생님께 시간표 작성을 요청해 주세요.');
     }
-    return `<section class="card tt-card"><h3>우리 반 시간표</h3>${weekBar}${body}${editable ? '<p class="m">저장하면 같은 사이트의 모든 사용자에게 바로 공유됩니다.</p>' : ''}</section>`;
+    const startNote = w.start && isDate(w.start) ? `${+w.start.slice(5, 7)}월 ${+w.start.slice(8)}일부터` : '';
+    return `${pageHead('시간표', startNote || '마석고 1학년 3반', editBtn)}
+        ${weekBar}
+        <section class="card tt-card">${body}</section>`;
 }
 
 function ttWeek(el) {

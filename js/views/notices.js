@@ -4,6 +4,7 @@ import { $, esc, fmtTime, uid, cldT, safeImg, patch, compressImage, clearFields 
 import { refs, doc, setDoc, deleteDoc, uploadImage } from '../firebase.js';
 import { openDialog, isOpen } from '../dialog.js';
 import { icon } from '../icons.js';
+import { dlgHead, empty, avatar } from '../ui.js';
 
 const MAX_PHOTOS = 3;
 const COOLDOWN_MS = 20000;
@@ -27,20 +28,23 @@ export function noticeBar() {
         const text = String(n.text || (pc ? `사진 ${pc}장` : '')).replace(/\s+/g, ' ');
         body = `<span class="nbar-text">${isNew ? '<i class="tag-new">NEW</i>' : ''}${esc(authorName(n))}: ${pc ? '[사진] ' : ''}${esc(text)}</span>`;
     }
-    return `<button type="button" class="card nbar" data-action="openNotices"><b class="nbar-label">${icon('mega')}공지</b>${body}<span class="m" aria-hidden="true">${icon('chev')}</span></button>`;
+    return `<button type="button" class="nbar" data-action="openNotices"><span class="nbar-ic">${icon('mega')}</span><span class="nbar-main"><b class="nbar-label">공지</b>${body}</span><span class="nbar-go" aria-hidden="true">${icon('chev')}</span></button>`;
 }
 
 function listHtml() {
-    if (S.noticeErr) return '<p class="m">공지를 불러오지 못했어요. 관리자에게 알려 주세요.</p>';
-    if (!S.notices.length) return '<p class="m">아직 공지가 없어요.</p>';
+    if (S.noticeErr) return empty('공지를 불러오지 못했어요. 관리자에게 알려 주세요.');
+    if (!S.notices.length) return empty('아직 공지가 없어요.');
     const canDelete = isLeader();
     return S.notices.map(n => {
         const role = authorOf(n)?.role;
         const photos = photosOf(n);
-        return `<article class="item">
-            <div class="item-head"><b>${esc(authorName(n))}</b>${role && role !== 'student' ? `<i class="badge">${RN[role] || ''}</i>` : ''}<span class="m">${fmtTime(n.createdAt)}</span>${canDelete ? `<button type="button" class="ghost push" data-action="delNotice" data-id="${esc(n.id)}">삭제</button>` : ''}</div>
-            ${n.text ? `<p class="item-body">${esc(n.text)}</p>` : ''}
-            ${photos.length ? `<div class="thumbs">${photos.map(p => `<button type="button" class="thumb" data-action="viewPhoto" data-url="${esc(p.url)}" aria-label="사진 크게 보기"><img src="${esc(cldT(p.url, 'w_400,h_400,c_fill,q_auto,f_auto'))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}
+        return `<article class="post">
+            ${avatar(authorName(n))}
+            <div class="post-main">
+                <div class="item-head"><b>${esc(authorName(n))}</b>${role && role !== 'student' ? `<i class="badge">${RN[role] || ''}</i>` : ''}<span class="m">${fmtTime(n.createdAt)}</span>${canDelete ? `<button type="button" class="text-btn danger push" data-action="delNotice" data-id="${esc(n.id)}">삭제</button>` : ''}</div>
+                ${n.text ? `<p class="item-body">${esc(n.text)}</p>` : ''}
+                ${photos.length ? `<div class="thumbs">${photos.map(p => `<button type="button" class="thumb" data-action="viewPhoto" data-url="${esc(p.url)}" aria-label="사진 크게 보기"><img src="${esc(cldT(p.url, 'w_400,h_400,c_fill,q_auto,f_auto'))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>` : ''}
+            </div>
         </article>`;
     }).join('');
 }
@@ -59,20 +63,19 @@ function setStatus(text) {
 
 function openNotices() {
     openDialog('notice-dlg', `<div class="panel">
-        <div class="panel-head"><h2>공지사항</h2><button type="button" class="ghost" data-action="closeDialog" data-id="notice-dlg">닫기 ✕</button></div>
-        <form class="row" data-submit="addNotice">
+        ${dlgHead('notice-dlg', '공지사항', '누구나 쓸 수 있고, 장난글은 반장·부반장·선생님이 지울 수 있어요.')}
+        <form class="composer" data-submit="addNotice">
             <label class="sr-only" for="nin">공지 내용</label>
-            <textarea id="nin" rows="2" maxlength="200" placeholder="공지 내용을 입력하세요 (200자 이내)"></textarea>
-            <button id="nbtn">등록</button>
+            <textarea id="nin" rows="3" maxlength="200" placeholder="반 친구들에게 알릴 내용을 적어 주세요 (200자 이내)"></textarea>
+            <div id="nprev" class="previews"></div>
+            <div class="composer-bar">
+                <label class="btn ghost">${icon('photo')} 사진<input id="nfile" type="file" accept="image/*" multiple hidden data-change="pickNoticePhotos"></label>
+                <span class="m">최대 ${MAX_PHOTOS}장</span>
+                <button id="nbtn" class="push">등록</button>
+            </div>
+            <p id="nstatus" class="m" aria-live="polite"></p>
         </form>
-        <div class="row">
-            <label class="btn ghost">📷 사진 추가<input id="nfile" type="file" accept="image/*" multiple hidden data-change="pickNoticePhotos"></label>
-            <span class="m">최대 ${MAX_PHOTOS}장 · 자동으로 줄여서 올려요</span>
-        </div>
-        <div id="nprev" class="previews"></div>
-        <p id="nstatus" class="m" aria-live="polite"></p>
-        <p class="m">누구나 등록할 수 있어요. 작성자 이름이 함께 표시되고, 장난글은 반장·부반장·선생님이 삭제할 수 있어요.</p>
-        <div id="nlist"></div>
+        <div id="nlist" class="posts"></div>
     </div>`, { onClose: clearPending });
     refreshNotices();
 }

@@ -2,6 +2,8 @@
 import { S, isStaff, nameOf, students, requestRender } from '../store.js';
 import { $, $$, esc, today, isDate, atNoon, addDays, byKo, clearFields } from '../utils.js';
 import { refs, setDoc } from '../firebase.js';
+import { icon } from '../icons.js';
+import { cardHead, empty } from '../ui.js';
 
 const ROLE_META = {
     general: { label: '총괄', min: 1, max: 1 },
@@ -103,21 +105,28 @@ export function cleanTodayCard() {
     const group = w >= 1 && w <= 5 ? S.cleaning.schedule[w] : '';
     const names = ids => ids.map(nameOf).join(', ') || '미배정';
     let body;
+    let big = '';
     if (w === 0 || w === 6) {
-        body = '<p class="m">주말에는 청소 일정이 없습니다.</p>';
+        body = empty('주말에는 청소 일정이 없어요.');
     } else if (excluded) {
-        body = `<p><b>오늘은 청소 제외일입니다.</b></p><p class="m">${esc(excluded.reason || '등록된 제외 사유가 없습니다.')}</p>`;
+        big = '쉬어요';
+        body = `<p class="m">오늘은 청소 제외일이에요. ${esc(excluded.reason || '')}</p>`;
     } else if (!group) {
-        body = '<p class="m">오늘 담당 조가 아직 지정되지 않았습니다.</p>';
+        body = empty('오늘 담당 조가 아직 정해지지 않았어요.');
     } else {
+        big = `${group}조`;
         const cfg = S.cleaning.groups[group] || {};
-        body = `<p class="clean-group">오늘의 청소 담당 <b>${group}조</b></p>${Object.entries(ROLE_META).map(([k, m]) => `<div class="ev"><b>${m.label}</b><span>${esc(names(cfg[k] || []))}</span></div>`).join('')}`;
+        const me = String(S.me?.id);
+        body = `<div class="role-tiles">${Object.entries(ROLE_META).map(([k, m]) => {
+            const ids = cfg[k] || [];
+            return `<div class="role-tile${ids.includes(me) ? ' is-me' : ''}"><small>${m.label}</small><b>${esc(names(ids))}</b></div>`;
+        }).join('')}</div>`;
     }
     const board = boardDutyFor(date);
     const boardLine = board
-        ? `<p class="m board-line">🧽 오늘 칠판 당번 <b>${esc(board)}</b>${S.me?.name === board ? ' <i class="badge">나</i>' : ''}</p>`
+        ? `<div class="info-row"><span class="h-ic">${icon('edit')}</span><span>오늘 칠판 당번</span><b class="push">${esc(board)}</b>${S.me?.name === board ? '<i class="badge">나</i>' : ''}</div>`
         : '';
-    return `<section class="card"><h3>오늘의 청소</h3>${body}${boardLine}</section>`;
+    return `<section class="card">${cardHead(`<span class="h-ic">${icon('broom')}</span>오늘의 청소`, big ? `<span class="big-tag">${big}</span>` : '')}${body}${boardLine}</section>`;
 }
 
 function boardView() {
@@ -129,7 +138,7 @@ function boardView() {
         if (who) days.push([ds, who]);
     }
     const wk = ds => '일월화수목금토'[atNoon(ds).getDay()];
-    const rows = days.map(([ds, who]) => `<div class="ev"><b>${ds.slice(5)} (${wk(ds)})</b><span>${esc(who)}${c.overrides[ds] ? ' <i class="badge">지정</i>' : ''}${ds === td ? ' <i class="badge">오늘</i>' : ''}</span></div>`).join('');
+    const rows = days.map(([ds, who]) => `<div class="kv${ds === td ? ' is-today' : ''}${S.me?.name === who ? ' is-me' : ''}"><span class="kv-k">${+ds.slice(5, 7)}/${+ds.slice(8)} ${wk(ds)}</span><b>${esc(who)}</b>${c.overrides[ds] ? '<i class="badge soft">지정</i>' : ''}${ds === td ? '<i class="badge">오늘</i>' : ''}</div>`).join('');
     const options = c.order.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
     const admin = !isStaff() || !editing ? '' : `<h4>날짜별로 직접 지정</h4>
         <form class="row" data-submit="addBoardOverride">
@@ -137,7 +146,7 @@ function boardView() {
             <select id="bd-name" aria-label="당번" data-keep>${options}</select>
             <button>이 날 당번 지정</button>
         </form>
-        ${Object.keys(c.overrides).sort().map(d => `<div class="ev"><b>${esc(d)}</b><span>${esc(c.overrides[d])}</span><span class="ev-tools"><button type="button" class="ghost" data-action="removeBoardOverride" data-date="${esc(d)}">해제</button></span></div>`).join('')}
+        ${Object.keys(c.overrides).sort().map(d => `<div class="kv"><span class="kv-k">${esc(d)}</span><b>${esc(c.overrides[d])}</b><button type="button" class="text-btn danger push" data-action="removeBoardOverride" data-date="${esc(d)}">해제</button></div>`).join('')}
         <details class="more"><summary class="m">순번 기준 바꾸기</summary>
             <form class="row" data-submit="saveBoardAnchor">
                 <input id="bd-anchor-date" type="date" value="${esc(c.anchorDate)}" aria-label="기준 날짜" data-keep>
@@ -146,7 +155,7 @@ function boardView() {
             </form>
             <p class="m">위 날짜에 위 사람이 당번이 되고, 이후 평일(제외일 건너뜀)마다 순서대로 넘어가요.</p>
         </details>`;
-    return `<section class="card"><h3>칠판 당번</h3><p class="m">${esc(c.order.join(' → '))} 순서로 평일마다 돌아가요.</p>${rows || '<p class="m">예정된 당번이 없어요.</p>'}${admin}</section>`;
+    return `<section class="card">${cardHead('칠판 당번 · 앞으로 7일')}<p class="m">${esc(c.order.join(' → '))} 순서로 평일마다 돌아가요.</p><div class="kv-list">${rows || empty('예정된 당번이 없어요.')}</div>${admin}</section>`;
 }
 
 function adminView() {
@@ -171,13 +180,13 @@ function adminView() {
                 <input id="clean-ex-reason" maxlength="60" placeholder="제외 사유 (선택)" aria-label="제외 사유" data-keep>
                 <button>제외일 추가</button>
             </form>
-            ${exceptions.map(x => `<div class="ev"><b>${esc(x.date)}</b><span>${esc(x.reason || '사유 없음')}</span><span class="ev-tools"><button type="button" class="ghost" data-action="removeCleaningException" data-date="${esc(x.date)}">해제</button></span></div>`).join('') || '<p class="m">등록된 제외일이 없습니다.</p>'}
+            <div class="kv-list">${exceptions.map(x => `<div class="kv"><span class="kv-k">${esc(x.date)}</span><span>${esc(x.reason || '사유 없음')}</span><button type="button" class="text-btn danger push" data-action="removeCleaningException" data-date="${esc(x.date)}">해제</button></div>`).join('') || empty('등록된 제외일이 없어요.')}</div>
         </section>`;
 }
 
 const editBar = () => (isStaff()
-    ? `<p class="row"><button type="button" class="ghost" data-action="toggleCleanEdit">${editing ? '편집 끝내기' : '청소 설정 편집'}</button></p>` : '');
-export const cleaningView = () => `${cleanTodayCard()}${boardView()}${editBar()}${isStaff() && editing ? adminView() : ''}`;
+    ? `<p class="edit-bar"><button type="button" class="${editing ? '' : 'ghost'} sm" data-action="toggleCleanEdit">${icon(editing ? 'check' : 'edit')}${editing ? '편집 끝내기' : '청소 설정 편집'}</button></p>` : '');
+export const cleaningView = () => `<div class="grid-2">${cleanTodayCard()}${boardView()}</div>${editBar()}${isStaff() && editing ? adminView() : ''}`;
 
 // ----- 저장 -----
 async function persist(next) {

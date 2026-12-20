@@ -3,6 +3,7 @@ import { S, LV, RN, lv, isStaff } from '../store.js';
 import { $, esc, byKo, clearFields } from '../utils.js';
 import { refs, doc, setDoc, updateDoc, deleteDoc, getDocs } from '../firebase.js';
 import { normalizeCleaning } from './cleaning.js';
+import { avatar } from '../ui.js';
 
 const isDev = () => S.me?.role === 'dev';
 const canModify = u => (isDev() ? u.uid !== S.me.uid && u.role !== 'dev' : (LV[u.role] || 0) < lv());
@@ -13,13 +14,13 @@ const roleOptions = current => Object.keys(RN)
 export function adminView() {
     if (!isStaff()) return '<section class="card"><p>관리 권한이 없습니다.</p></section>';
     const dev = isDev();
-    const rows = S.users.slice().sort(byKo).map(u => `<div class="ev">
-        <b>${esc(u.name)}</b><span class="m">${esc(u.id)}</span>
-        <span class="ev-tools">${canModify(u)
+    const rows = S.users.slice().sort(byKo).map(u => `<div class="person admin-row">
+        ${avatar(u.name)}<span class="person-name"><b>${esc(u.name)}</b><small class="m">${esc(u.id)}</small></span>
+        <span class="admin-tools">${canModify(u)
             ? `<input value="${esc(u.name)}" aria-label="${esc(u.id)} 이름" data-keep data-key="adm-name-${esc(u.id)}" data-change="renameUser" data-id="${esc(u.id)}">
                <select aria-label="${esc(u.name)} 역할" data-change="setRole" data-id="${esc(u.id)}">${roleOptions(u.role)}</select>
-               ${dev ? `<button type="button" class="ghost" data-action="pwInfo">비밀번호 안내</button><button type="button" class="ghost danger" data-action="revokeUser" data-id="${esc(u.id)}">접근 해제</button>` : ''}`
-            : `<i class="badge">${RN[u.role] || ''}</i>`}</span>
+               ${dev ? `<button type="button" class="text-btn" data-action="pwInfo">비밀번호 안내</button><button type="button" class="text-btn danger" data-action="revokeUser" data-id="${esc(u.id)}">접근 해제</button>` : ''}`
+            : `<i class="badge soft">${RN[u.role] || ''}</i>`}</span>
     </div>`).join('');
     const register = !dev ? '' : `<section class="card"><h3>학생 프로필 등록</h3>
             <p class="m">먼저 Firebase Authentication에서 계정을 만들고, 그 계정의 UID를 입력하세요. 이메일은 아이디@maseok103.firebaseapp.com 형식으로 사용하고 비밀번호는 Firebase Authentication에서 관리합니다.</p>
@@ -37,7 +38,7 @@ export function adminView() {
             <div class="row"><button type="button" data-action="exportBackup">내보내기</button>
             <label class="btn">불러오기<input type="file" accept=".json,application/json" hidden data-change="importBackup"></label></div>
         </section>`;
-    return `<section class="card"><h3>학생·역할 관리</h3>${rows}</section>${register}`;
+    return `<section class="card"><h3>학생·역할 관리</h3><div class="people">${rows}</div></section>${register}`;
 }
 
 const findUser = id => S.users.find(x => x.id == id);

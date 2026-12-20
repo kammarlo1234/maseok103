@@ -1,6 +1,7 @@
 // 🍚 급식 (kschoolinfo NEIS 프록시)
 import { requestRender } from '../store.js';
 import { icon } from '../icons.js';
+import { pageHead, empty } from '../ui.js';
 import { esc, today, addDays, isDate, atNoon, WEEKDAYS, local } from '../utils.js';
 
 const SCHOOL = { name: '마석고등학교', region: '경기도', kind: '고등학교' };
@@ -79,7 +80,7 @@ export async function loadMeal(date = M.date, { silent = false } = {}) {
 }
 
 function menuHtml(row) {
-    if (!row) return '<p class="meal-empty">선택한 날짜에는 등록된 급식이 없어요.</p>';
+    if (!row) return empty('이 날에는 등록된 급식이 없어요.');
     const menu = Array.isArray(row.menu) ? row.menu : [];
     const used = new Set();
     const items = menu.map(item => {
@@ -89,32 +90,33 @@ function menuHtml(row) {
             .map(a => String(typeof a === 'object' ? a.code || a.id || '' : a).trim())
             .filter(Boolean);
         codes.forEach(c => used.add(c));
-        return `<li>${esc(name)}${codes.length ? ` <span class="allergy">(${esc(codes.join('.'))})</span>` : ''}</li>`;
+        return `<li><span>${esc(name)}</span>${codes.length ? `<span class="allergy">${esc(codes.join('.'))}</span>` : ''}</li>`;
     }).join('');
     const legend = [...used].sort((a, b) => a - b).map(c => `${esc(c)} ${esc(ALLERGY[c] || '')}`.trim()).join(', ');
-    return `<ul class="meal-list">${items || '<li>메뉴 정보가 없습니다.</li>'}</ul>
-        <p class="m meal-kcal">칼로리: ${row.calories ? `${esc(row.calories)} Kcal` : '열량 정보 없음'}</p>
-        ${legend ? `<p class="m">알레르기 번호: ${legend}</p>` : ''}`;
+    return `<ul class="meal-list">${items || '<li>메뉴 정보가 없어요.</li>'}</ul>
+        <div class="meal-foot">
+            <p class="meal-kcal">${row.calories ? `<b>${esc(row.calories)}</b> kcal` : '열량 정보 없음'}</p>
+            ${legend ? `<p class="m">알레르기 번호 · ${legend}</p>` : ''}
+        </div>`;
 }
 
 export function mealView() {
     let body;
     if (M.status === 'ok') body = menuHtml(M.row);
-    else if (M.status === 'err') body = `<div class="meal-empty">급식 정보를 불러오지 못했어요.<br><span class="m">${esc(M.error)}</span><br><button type="button" class="ghost" data-action="mealRetry">다시 시도</button></div>`;
-    else body = '<p class="meal-empty">급식 정보를 불러오는 중이에요...</p>';
+    else if (M.status === 'err') body = `<div class="empty">급식 정보를 불러오지 못했어요.<br><span class="m">${esc(M.error)}</span><br><button type="button" class="ghost mt" data-action="mealRetry">다시 시도</button></div>`;
+    else body = '<div class="empty"><div class="spinner sm" aria-hidden="true"></div>급식 정보를 불러오는 중이에요</div>';
+    if (M.status === 'ok' && !M.row) body = empty('이 날에는 등록된 급식이 없어요.');
     const d = atNoon(M.date);
-    const title = M.date === today() ? '오늘의 마석고 급식' : `${d.getMonth() + 1}월 ${d.getDate()}일(${WEEKDAYS[d.getDay()]}) 급식`;
-    return `<a class="back" href="#today">${icon('chev', 'flip')} 오늘로 돌아가기</a>
-    <section class="card meal-card">
-        <h3>${title}</h3>
-        <div class="row meal-date">
-            <button type="button" class="ghost" data-action="mealShift" data-d="-1" aria-label="이전 날짜">‹</button>
-            <input id="meal-date" type="date" value="${esc(M.date)}" aria-label="날짜 선택" data-change="mealPick">
-            <button type="button" class="ghost" data-action="mealShift" data-d="1" aria-label="다음 날짜">›</button>
-            <button type="button" class="ghost" data-action="mealToday">오늘</button>
-        </div>
-        <div aria-live="polite">${body}</div>
-    </section>`;
+    const isToday = M.date === today();
+    return `<a class="back" href="#today">${icon('left')} 오늘</a>
+    ${pageHead(isToday ? '오늘의 급식' : `${d.getMonth() + 1}월 ${d.getDate()}일 급식`, `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일 · 점심`)}
+    <div class="date-nav">
+        <button type="button" class="icon-btn" data-action="mealShift" data-d="-1" aria-label="이전 날짜">${icon('left')}</button>
+        <input id="meal-date" type="date" value="${esc(M.date)}" aria-label="날짜 선택" data-change="mealPick">
+        <button type="button" class="icon-btn" data-action="mealShift" data-d="1" aria-label="다음 날짜">${icon('chev')}</button>
+        ${isToday ? '' : '<button type="button" class="ghost sm" data-action="mealToday">오늘</button>'}
+    </div>
+    <section class="card meal-card" aria-live="polite">${body}</section>`;
 }
 
 export const mealMounted = () => loadMeal(M.date);
